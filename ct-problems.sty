@@ -1,0 +1,194 @@
+%% ct-problems.sty -- problem / solution environments (replaces \prob, \problem, ...)
+%%
+%% Everything here is an ENVIRONMENT, not a macro that swallows your text as an
+%% argument, so figures, verbatim/lstlisting, footnotes, \cite and \label all
+%% behave normally inside problems and solutions.
+%%
+%%   \begin{problem}            Problem 1             (auto-numbered)
+%%   \begin{problem}(7)         Problem 7             (manual; later ones continue at 8)
+%%   \begin{problem}(2.13)      Problem 2.13          (any label)
+%%   \begin{problem}[Holder 1.4]  ... with a source note
+%%   \begin{subproblem}         (a), (b), ... reset by each problem
+%%   \begin{subproblem}(iii)[p. 12]
+%%   \begin{solution} ... \end{solution}
+%%   \begin{solution}[Proof sketch] ... labelled solution
+%%   \begin{parts} \item ... \end{parts}   short (a)/(b) list inside a statement
+%%   \begin{exercises}[quote][author] \exercise ... \exercise* (hard) \end{exercises}
+%%
+%% Options
+%%   solution = bar | box | plain   (default bar)
+%%       bar    left accent rule (your old mdframed "block" look)
+%%       box    tinted, framed box
+%%       plain  indented only; figures/tables FLOAT normally
+%%     In bar/box styles, figure and table inside a solution are placed right
+%%     where you write them (they cannot float out of a box); \caption, \label
+%%     and \cref still work.
+%%   nosolutions                    hide every solution (handout version).
+%%     Requires \end{solution} on its own line.
+%%   name = Problem                 heading word (\renewcommand\problemname{...} also works)
+\NeedsTeXFormat{LaTeX2e}[2022-11-01]
+\ProvidesPackage{ct-problems}[2026/12/04 v1.0 Problem and solution environments]
+
+\def\ctprob@style{bar}
+\def\ctprob@name{Problem}
+\newif\ifctprob@solutions \ctprob@solutionstrue
+\DeclareKeys[ct-problems]{
+  solution    .store = \ctprob@style,
+  solutions   .if    = ctprob@solutions,
+  nosolutions .code  = \ctprob@solutionsfalse,
+  name        .store = \ctprob@name,
+}
+\ProcessKeyOptions[ct-problems]
+
+\RequirePackage{xcolor}
+\RequirePackage{enumitem}
+\RequirePackage{comment}
+\RequirePackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\providecolor{ctaccent}{HTML}{2A52BE}
+\providecolor{ctdark}{HTML}{201D52}
+\providecolor{ctsoft}{HTML}{F1F4FB}
+
+\def\ctprob@ifstr#1#2{\edef\ctprob@a{#1}\edef\ctprob@b{#2}%
+  \ifx\ctprob@a\ctprob@b\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}
+
+%% ---------------------------------------------------------------- appearance hooks
+\newcommand\problemname{\ctprob@name}
+\newcommand\ctprobheadfont{\bfseries\color{ctdark}}
+\newcommand\ctprobnotefont{\bfseries\color{ctaccent}}
+\newlength\ctprobskip        \setlength\ctprobskip{\bigskipamount}
+\newlength\ctsubprobskip     \setlength\ctsubprobskip{\medskipamount}
+
+%% ---------------------------------------------------------------- counters
+\newcounter{problem}
+\newcounter{subproblem}[problem]
+\renewcommand\thesubproblem{\alph{subproblem}}
+%% cleveref turns \crefname into formats in its own begin-document hook, so names
+%% must be set before that hook runs: now if cleveref is loaded, else at begin-document
+%% (which then runs before cleveref's hook, since cleveref was loaded later).
+\newcommand\ctprob@crefnames{%
+  \crefname{problem}{Problem}{Problems}\Crefname{problem}{Problem}{Problems}%
+  \crefname{subproblem}{part}{parts}\Crefname{subproblem}{Part}{Parts}}
+\@ifpackageloaded{cleveref}{\ctprob@crefnames}%
+  {\AtBeginDocument{\@ifpackageloaded{cleveref}{\ctprob@crefnames}{}}}
+
+%% \ctprob@step{counter}{manual label or -NoValue-}{\macro to receive the printed label}
+\ExplSyntaxOn
+\cs_new_protected:Npn \ctprob@step #1#2#3
+  {
+    \IfNoValueTF {#2}
+      { \refstepcounter {#1} \cs_set:Npx #3 { \use:c { the#1 } } }
+      {
+        \regex_match:nnTF { \A \d+ \Z } {#2}
+          {
+            \setcounter {#1} { \int_eval:n { #2 - 1 } }
+            \refstepcounter {#1}
+            \cs_set:Npx #3 { \use:c { the#1 } }
+          }
+          {
+            \refstepcounter {#1}
+            \cs_set:Npn #3 {#2}
+            \cs_set:Npn \@currentlabel {#2}
+          }
+      }
+  }
+\ExplSyntaxOff
+
+%% ---------------------------------------------------------------- problem
+%% Built with \newenvironment + a parsing macro so \begin{problem} goes through
+%% \problem (ct-legacy relies on this to keep your old \problem{..}{..} working).
+\NewDocumentCommand\ctprob@begin{d() o}{%
+  \ctprob@step{problem}{#1}\ctprob@label
+  \par\addvspace{\ctprobskip}%
+  \trivlist
+  \item[\hskip\labelsep{\ctprobheadfont\problemname\nobreakspace\ctprob@label}%
+        \IfValueT{#2}{\nobreakspace{\ctprobnotefont(#2)}}]%
+  \ignorespaces}
+\newenvironment{problem}{\ctprob@begin}{\endtrivlist}
+
+%% ---------------------------------------------------------------- subproblem
+\NewDocumentCommand\ctsub@begin{d() o}{%
+  \ctprob@step{subproblem}{#1}\ctsub@label
+  \par\addvspace{\ctsubprobskip}%
+  \trivlist
+  \item[\hskip\labelsep{\ctprobheadfont(\ctsub@label)}%
+        \IfValueT{#2}{\nobreakspace{\ctprobnotefont(#2)}}]%
+  \ignorespaces}
+\newenvironment{subproblem}{\ctsub@begin}{\endtrivlist}
+
+%% short in-statement list
+\newlist{parts}{enumerate}{1}
+\setlist[parts]{label=(\alph*), ref=\alph*, leftmargin=*, topsep=2pt, itemsep=2pt}
+
+%% ---------------------------------------------------------------- floats inside boxes
+\newcommand\ct@inlinefloat[1]{\par\medskip\noindent
+  \begin{minipage}{\linewidth}%
+  \@ifpackageloaded{caption}{\captionsetup{type=#1}}{\def\@captype{#1}}}
+\newcommand\ct@endinlinefloat{\end{minipage}\par\medskip}
+\newcommand\ctnofloats{%
+  \renewenvironment{figure}[1][]{\ct@inlinefloat{figure}}{\ct@endinlinefloat}%
+  \renewenvironment{table}[1][]{\ct@inlinefloat{table}}{\ct@endinlinefloat}%
+  \renewenvironment{figure*}[1][]{\ct@inlinefloat{figure}}{\ct@endinlinefloat}%
+  \renewenvironment{table*}[1][]{\ct@inlinefloat{table}}{\ct@endinlinefloat}}
+
+%% ---------------------------------------------------------------- solution
+\newtcolorbox{ctsol@bar}{
+  enhanced jigsaw, breakable, blank, parbox=false,
+  borderline west={1pt}{0pt}{ctaccent},
+  left skip=1em, left=10pt, top=2pt, bottom=2pt,
+  before skip=4pt, after skip=\medskipamount,
+}
+\newtcolorbox{ctsol@box}{
+  enhanced jigsaw, breakable, parbox=false,
+  colback=ctsoft, colframe=ctaccent!45, boxrule=0.5pt, arc=2pt,
+  left=8pt, right=8pt, top=4pt, bottom=4pt,
+  before skip=4pt, after skip=\medskipamount,
+}
+
+\NewDocumentCommand\ctsol@begin{o}{%
+  \ctprob@ifstr{\ctprob@style}{plain}{%
+    \list{}{\leftmargin=1.5em \rightmargin=0pt \topsep=4pt
+            \listparindent=\parindent \itemsep=0pt}\item\relax
+  }{%
+    \ctprob@ifstr{\ctprob@style}{box}{\begin{ctsol@box}}{\begin{ctsol@bar}}%
+    \ctnofloats
+  }%
+  \IfValueT{#1}{{\itshape\color{ctdark}#1.}\enspace}\ignorespaces}
+\newcommand\ctsol@end{%
+  \ctprob@ifstr{\ctprob@style}{plain}{\endlist}{%
+    \ctprob@ifstr{\ctprob@style}{box}{\end{ctsol@box}}{\end{ctsol@bar}}}}
+\newenvironment{solution}{\ctsol@begin}{\ctsol@end}
+
+%% ---------------------------------------------------------------- end-of-chapter exercises
+%% optBook-style "Problems" list with optional epigraph; \exercise* marks hard ones.
+\providecommand\chapterquote[2]{\par\begin{flushright}\begin{minipage}{0.78\linewidth}%
+  \raggedleft\itshape #1\par\smallskip{\upshape\small\textendash\ #2}\end{minipage}%
+  \end{flushright}\par\medskip}
+\newcommand\exercisesname{Problems}
+\newlist{ctexlist}{enumerate}{1}
+\newif\ifctprob@hard
+\protected\def\ctprob@star{\ifctprob@hard$^{\ast}$\fi}
+\setlist[ctexlist]{label=\arabic*.\ctprob@star, ref=\arabic*, leftmargin=2.6em,
+  labelwidth=2.1em, labelsep=.5em, itemsep=.5\baselineskip}
+\@ifundefined{chapter}{}{\setlist*[ctexlist]{ref=\thechapter.\arabic*}}
+\newcommand\ctprob@exnames{%
+  \crefname{ctexlisti}{Problem}{Problems}\Crefname{ctexlisti}{Problem}{Problems}}
+\@ifpackageloaded{cleveref}{\ctprob@exnames}%
+  {\AtBeginDocument{\@ifpackageloaded{cleveref}{\ctprob@exnames}{}}}
+\NewDocumentEnvironment{exercises}{o o}{%
+  \section*{\exercisesname}%
+  \@ifundefined{chapter}{}{\markright{\exercisesname}}%
+  \IfValueT{#1}{\chapterquote{#1}{\IfValueT{#2}{#2}}}%
+  \begin{ctexlist}%
+}{\end{ctexlist}\global\ctprob@hardfalse}
+%% \exercise  or  \exercise*  (starred = harder, printed "3.*")
+\NewDocumentCommand\exercise{s}{%
+  \IfBooleanTF{#1}{\global\ctprob@hardtrue}{\global\ctprob@hardfalse}\item}
+
+%% ---------------------------------------------------------------- hide solutions
+\ifctprob@solutions\else
+  \excludecomment{solution}
+  \let\endsolution\relax   % comment.sty finishes by calling \end{solution}
+\fi
+
+\endinput

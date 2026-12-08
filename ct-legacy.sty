@@ -1,0 +1,69 @@
+%% ct-legacy.sty -- keeps documents written for homework.cls / lesson.cls compiling
+%%
+%% Swap \documentclass{homework} for
+%%     \documentclass[homework]{ctdoc}
+%%     \usepackage{ct-legacy}
+%% and old files should build unchanged. Prefer the environments in ct-problems for
+%% new work: these macros still take the solution as an argument, so they inherit
+%% the old limitations (no verbatim inside, etc.).
+\NeedsTeXFormat{LaTeX2e}[2022-11-01]
+\ProvidesPackage{ct-legacy}[2026/12/04 v1.0 Compatibility layer for homework.cls and lesson.cls]
+
+\RequirePackage{ct-problems}
+\RequirePackage{ct-theorems}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows}
+
+%% old colour names
+\colorlet{a}{ctaccent}
+\colorlet{b}{ctdark}
+
+%% old left-rule block (mdframed) -> same look via tcolorbox
+\@ifundefined{block}{\newenvironment{block}{\begin{ctsol@bar}\ctnofloats}{\end{ctsol@bar}}}{}
+
+%% old theorem-likes
+\theoremstyle{ctplain}      \newtheorem{numthm}{Theorem}
+\theoremstyle{ctdefinition} \newtheorem{fp}{\#}
+\theoremstyle{ctdefinition} \newtheorem{examproblem}{Problem}
+
+\newcommand\ctleg@sol[1]{\ifctprob@solutions\begin{solution}#1\end{solution}\fi}
+
+%% \prob{label}{statement}{solution}
+\newcommand\prob[3]{\begin{subproblem}(#1)#2\end{subproblem}\ctleg@sol{#3}}
+%% \textprob{label}{book number}{statement}{solution}
+\newcommand\textprob[4]{\begin{subproblem}(#1)[#2]#3\end{subproblem}\ctleg@sol{#4}}
+%% \lem{statement}{proof}
+\newcommand\lem[2]{\begin{lemma*}#1\end{lemma*}\begin{block}#2\end{block}}
+%% \testproblem{statement}{solution}
+\newcommand\testproblem[2]{\begin{examproblem}#1\end{examproblem}\begin{block}#2\end{block}}
+%% \notes{n}{text}
+\newcommand\notes[2]{\bolden{Note $#1$:}\enspace #2}
+
+%% \problem{statement}{solution} -- the old macro and the new environment share a
+%% name, so \problem checks whether it was called by \begin{problem}.
+\let\ctleg@problemenv\problem
+\def\ctleg@problemname{problem}
+\newcommand\ctleg@problem[2]{\begin{problem}#1\end{problem}\ctleg@sol{#2}}
+\renewcommand\problem{%
+  \ifx\@currenvir\ctleg@problemname
+    \expandafter\ctleg@problemenv
+  \else
+    \expandafter\ctleg@problem
+  \fi}
+
+%% \assignment{Homework 3}{Course}  and  \lesson{Title}{Number}
+\newcommand\assignment[2]{\begingroup
+  \ifx\ct@shorttitle\@empty\gdef\ct@shorttitle{#1}\fi
+  \def\@title{#1}\def\ct@subtitle{#2}%
+  \ct@titleblock@rule\thispagestyle{plain}\endgroup}
+\newcommand\lesson[2]{\begingroup
+  \ifx\ct@shorttitle\@empty\gdef\ct@shorttitle{#1}\fi
+  \def\@title{#1}\def\ct@docnumber{#2}%
+  \ct@titleblock@lesson\thispagestyle{plain}\endgroup}
+
+%% \myrule[tikz opts]{start tip}{end tip}{length}
+\newcommand\myrule[4][]{\begin{center}\begin{tikzpicture}
+  \draw[#2-#3, ultra thick, color=ctaccent, #1] (0,0) to (#4,0);
+  \end{tikzpicture}\end{center}}
+
+\endinput

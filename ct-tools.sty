@@ -1,0 +1,77 @@
+%% ct-tools.sty -- small utilities shared by every ctdoc mode
+%% (annotation tags, rules, epigraphs, code listings, optimization shorthands)
+%% Safe to load in other classes: \usepackage{ct-tools}
+\NeedsTeXFormat{LaTeX2e}[2022-11-01]
+\ProvidesPackage{ct-tools}[2026/12/04 v1.0 Utilities for ctdoc]
+
+\RequirePackage{amsmath}
+\RequirePackage{xcolor}
+\RequirePackage{listings}
+\RequirePackage{contour}
+\providecolor{ctaccent}{HTML}{2A52BE}
+\providecolor{ctdark}{HTML}{201D52}
+
+%% ---------------------------------------------------------------- tags
+\newcommand\highlightedtext[3]{\colorbox{#1}{\texttt{\color{#2}#3}}}
+\newcommand\taggedcomment[3]{%
+  \highlightedtext{#1}{white}{#2}\highlightedtext{white}{#1}{#3}}
+\providecommand\todo[1]{\taggedcomment{orange}{TODO}{#1}}
+\providecommand\note[1]{\taggedcomment{blue}{NOTE}{#1}}
+
+%% ---------------------------------------------------------------- rules & spacing
+\newcommand\hr{\par\begin{center}\rule{0.5\textwidth}{0.4pt}\end{center}}
+\newcommand\sep{\par\vspace{1em}}
+\newcommand\bolden[1]{{\boldmath\bfseries#1}}
+
+%% Underline that skips descenders. normalem keeps \emph as italics
+%% (your old classes loaded ulem without it, which underlines every \emph).
+\newif\ifct@ulem
+\IfFileExists{ulem.sty}{\ct@ulemtrue}{\ct@ulemfalse}
+\ifct@ulem
+  \RequirePackage[normalem]{ulem}
+  \setlength{\ULdepth}{1.8pt}
+  \contourlength{0.8pt}
+  \newcommand\ul[1]{\uline{\phantom{#1}}\llap{\contour{white}{#1}}}
+\else
+  \newcommand\ul[1]{\underline{#1}}
+\fi
+
+%% ---------------------------------------------------------------- epigraph
+%% \chapterquote{quotation}{attribution}   (optBook-style chapter openers)
+\providecommand\chapterquote[2]{%
+  \par\begin{flushright}%
+    \begin{minipage}{0.78\linewidth}\raggedleft\itshape #1%
+      \if\relax\detokenize{#2}\relax\else
+        \par\smallskip{\upshape\small\textendash\ #2}\fi
+    \end{minipage}%
+  \end{flushright}\par\medskip}
+
+%% ---------------------------------------------------------------- code listings
+%% No default language: set one per listing ([language=Python]) or globally
+%% with \lstset{language=C}.
+\lstdefinestyle{ctcode}{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries\color{ctaccent},
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{red!60!black},
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=6pt,
+  xleftmargin=1.5em, tabsize=2,
+  showspaces=false, showstringspaces=false,
+  breaklines=true, captionpos=b, columns=flexible, keepspaces=true
+}
+\lstset{style=ctcode}
+
+%% ---------------------------------------------------------------- optimization shorthands
+%% \providecommand so your own commands.sty (loaded first) always wins.
+\providecommand\argmin{\operatorname*{arg\,min}}
+\providecommand\argmax{\operatorname*{arg\,max}}
+\providecommand\conv{\operatorname{conv}}
+\providecommand\cone{\operatorname{cone}}
+\providecommand\relint{\operatorname{relint}}
+\providecommand\dom{\operatorname{dom}}
+\providecommand\epi{\operatorname{epi}}
+\providecommand\diag{\operatorname{diag}}
+\providecommand\rank{\operatorname{rank}}
+\providecommand\tp{^{\mathsf{T}}}   % transpose: A\tp x
+
+\endinput

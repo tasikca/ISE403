@@ -1,0 +1,139 @@
+\documentclass[article, palette=blue, solution=bar]{ctdoc}
+\onehalfspacing
+
+\usepackage{longtable}
+
+\title{Literature Review on Quantum Interior Point Methods}
+%\institution{Department of Industrial and Systems Engineering\\Lehigh University}
+\course{ISE 403: Research Methods}
+\author{Connor Tasik}
+\date{7 December 2026}
+\keywords{interior point methods, quantum linear system algorithms, iterative refinement, linear optimization}
+
+\addbibfile{bib}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Interior point methods (IPMs) are one of the most effective algorithms for solving large linear optimization problems. Scaling IPMs to larger problems is limited by solving costly Newton systems. Quantum linear system algorithms (QLSAs) offer a potential speedup to solving these systems, but implementing a QLSA into an IPM is not straightforward. Quantum solvers return inexact solutions, since a classical answer is extracted through noisy tomography. We review three works that develop inexact infeasible and inexact feasible QIPMs, use iterative refinement to get high precision solutions and bound the condition number.
+\end{abstract}
+
+\section{Introduction}
+
+Margaret Wright wrote in the early 2000s that Interior Point Methods (IPMs) had become ubiquitous across modern optimization due to their polynomial-time convergence guarantees and strong practical performance \cite{Wright04}. However, IPMs are limited by the Newton system that must be solved at each iteration, which becomes expensive to solve with classical algorithms when the problem is large. Quantum linear system algorithms (QLSAs) have the potential to increase the size of problems that can be solved, but using them requires substantial algorithmic reformulation. This has led to quantum interior point methods (QIPMs), including inexact infeasible, inexact feasible, and almost-exact variants. In this literature review we first develop the necessary background on IPMs and quantum computing, then review the current literature on QIPMs for linear optimization. Abbreviations and notation are listed in Appendix~\ref{app:abbr}.
+
+\section{Mathematical Background}
+
+\subsection{Classical Interior Point Method}
+Consider the primal-dual Linear Optimization (LO) pair minimizing $c^T x$ subject to $Ax=b, x\ge 0$ and maximizing $b^T y$ subject to $A^T y + s = c, s\ge 0$, with $A$ an $m\times n$ matrix with full row rank, $x, s \in \R^n$, and $y \in \R^m$. IPMs alter the objective function with a logarithmic barrier term weighted by $\mu > 0$,
+\begin{equation}\label{eq:barrier}
+    \minimize_{x > 0} \lrq{c^T x - \mu \sum_{i=1}^n \ln(x_i) : Ax = b}.
+\end{equation}
+The Karush-Kuhn-Tucker (KKT) conditions provide the necessary and sufficient conditions for optimality. IPMs relax the complementarity condition $Xs = 0$ to $Xs = \mu e$, where $e$ is the vector of all ones, while requiring $(x, s) > 0$. This keeps the iterates strictly inside the positive orthant, away from the boundary of the feasible region. The central path is defined by the system of equations,
+\begin{equation}\label{eq:central_path_map}
+    F(x, y, s, \mu) = \begin{pmatrix} Ax - b \\ A^T y + s - c \\ X s - \mu e \end{pmatrix} = \begin{pmatrix} 0 \\ 0 \\ 0 \end{pmatrix}, \quad (x, s) > 0.
+\end{equation}
+Using the Implicit Function Theorem, we can show that the solution of this system is a function of $\mu$ alone, which gives the analytic central path. IPMs follow this path through the feasible region, starting near the analytic center of the polyhedron and making successive steps toward the optimal solution as $\mu \to 0$. Each step is computed with Newton's Method applied to $F$, which uses the Jacobian
+\begin{equation}
+        \nabla_{x,y,s}F(x,y,s,\mu) =\quad \left[ \begin{array}{ccc}
+             A & 0 & 0  \\
+             0 & A^T & I \\
+             S & 0 & X
+           \end{array} \right].
+\end{equation}
+The theoretical benefit of IPMs over the Simplex Method is that they solve LPs in polynomial time. While the Simplex Method often performs well in practice, IPMs have become the method of choice in many solvers, particularly for large problems.
+
+
+\subsection{Quantum Computing}
+Classical computing uses bits that are either $0$ or $1$, while quantum computing has the analogous qubit defined as a unit vector $\alpha\ket{0} + \beta\ket{1} \in \C^2$ with $|\alpha|^2 + |\beta|^2 = 1$. This is called a superposition of the basis states $\ket{0}$ and $\ket{1}$. A register of $q$ qubits is a unit vector in $\C^{p}$ with $p = 2^q$. Quantum algorithms act on these vectors with quantum gates, each of which is defined by a unitary matrix. Since unitary matrices preserve the norm of a state and are reversible, a gate can rotate a state vector, but never copy or erase it. We call a quantum circuit a sequence of such gates, and the cost of an algorithm is measured by its gate count or by the number of queries it makes to an input oracle. Measuring a register collapses it to a single basis state $\ket{i}$ with probability equal to the squared magnitude of its amplitude. Algorithms must be designed so the desired answer appears with a sufficiently high probability. The potential speedup comes from working with the exponentially many $2^q$ amplitudes using only a polynomial number of gates, but it comes at the cost of loading classical data into the quantum computer and extracting classical data from it.
+
+To accelerate the linear algebra bottleneck of IPMs, we reformulate the classical linear system problem $Mz = \sigma$, which here is the Newton system, to be solved on a quantum computer. For the computational basis $\lrq{\ket{i}}_{i=1}^p$, a nonzero vector $v \in \C^p$ is represented via an amplitude encoding as the normalized superposition $\ket{v} = \norm{v}^{-1}\sum_{i=1}^p v_i \ket{i}$. Now we define a Quantum Linear System Problem.
+
+\begin{definition}{(QLSP)}
+     Let $M\in \C^{p\times p}$ be a Hermitian matrix with $\norm{M}=1,\ \sigma\in\C^p,$ and $z:= M^{-1}\sigma$. We define the quantum states
+     \begin{equation}
+         \ket{\sigma} = \frac{\sum_{i=1}^p \sigma_i \ket{i} }{\norm{\sum_{i=1}^p \sigma_i \ket{i}}}\text{ and } \ket{z} = \frac{\sum_{i=1}^p z_i \ket{i} }{\norm{\sum_{i=1}^p z_i \ket{i}}}.
+     \end{equation}
+     For target precision $0< \varepsilon_{QLSP}$, the goal is to find $\ket{\Tilde{z}}$ such that $\norm{\ket{\Tilde{z}} - \ket{z}}\le \varepsilon_{QLSP}$, succeeding with probability $\Omega(1)$.
+\end{definition}
+
+QLSAs apply $M$ through a series of unitary operations, which requires $M$ to be Hermitian. A non-Hermitian $p\times p$ matrix $M$ must therefore be embedded via Hermitian dilation into a $2p\times 2p$ system,
+\begin{equation}
+    \overline{M}\overline{z} = \overline{\sigma},\text{ with } \overline{M} = \lrs{\begin{smallmatrix} 0 & M \\ M^\dagger & 0 \end{smallmatrix}},\ \overline{\sigma} = (\sigma, 0)^T,\text{ and } \overline{z} = (0, z)^T.
+\end{equation}
+
+The first QLSA was the Harrow–Hassidim–Lloyd (HHL) algorithm, which solved sparse QLSPs with a gate complexity that depends on the sparsity and condition number of the matrix and on the precision required. Advances using variable-time amplitude amplification, quantum singular value estimation, Fourier/Chebyshev series approximations, and block-encoded Quantum Singular Value Transformation (QSVT) have substantially reduced the computational cost. Modern QLSAs scale nearly linearly in $\kappa_M$ and only polylogarithmically in $1/\vepsilon_{QLSP}$.
+
+Unlike with classical computers, there is a probabilistic aspect to the solution of a QLSP. Observation of a quantum register collapses its superposition, which means there needs to be some bound on the success probability so that both the amplification and state tomography reliably sample the output. A QLSA outputs a normalized quantum state $\ket{\tilde{z}}$, but hybrid QIPMs need a classical vector, $\tilde{z} \in \R^p$, to update the iterate $(x^k, y^k, s^k)$. Extracting an $\vepsilon$-accurate classical estimate requires a Quantum Tomography Algorithm (QTA). Tomography requires repeatedly preparing and measuring the state, so even with optimal tomography the number of calls to the QLSA grows linearly with both the dimension $p$ and $1/\vepsilon$. This makes tomography a major cost of the combined QLSA+QTA routine.
+
+Coupling QLSA+QTA with an IPM introduces two major theoretical obstacles. First, tomography and noisy intermediate-scale quantum (NISQ) hardware make every quantum Newton step inherently inexact. This causes QIPMs that assumed exact feasible steps to lose primal feasibility. Convergent QIPMs have therefore taken one of two routes: an Inexact Infeasible QIPM (II-QIPM) based on a modified normal equation system (MNES), which tolerates infeasible iterates, or an Inexact Feasible QIPM (IF-QIPM), which keeps the iterates exactly primal-dual feasible in the presence of residuals by using an Orthogonal Subspaces System (OSS) or a preconditioned MNES. Second, in the worst case, as $\mu^k \to 0$ the condition number $\kappa_M$ of the Newton system diverges, while the precision required of the tomography tightens at the same time. Since the cost of the QLSA grows with $\kappa_M$ and the cost of tomography grows with $1/\vepsilon$, the worst-case runtime is exponential in the bit length $L$ of the input data when seeking an exact optimal solution.
+
+Iterative Refinement (IR) addresses both of these obstacles, and it can be applied at two levels. At the level of the linear system, the QLSA+QTA oracle is called at a fixed, modest precision to solve $Mz = \sigma$ only approximately. The residual $\sigma - M\tilde{z}$ is then formed and scaled, and the oracle is called again to solve for a correction to $\tilde{z}$. Each pass reduces the error by a constant factor, so only logarithmically many such steps in $1/\vepsilon$ are needed to reach the target accuracy. This exponentially improves the dependence on $1/\vepsilon$. At the level of the optimization problem, the same idea is applied to the LP itself. The QIPM is stopped early at a low precision, and the resulting solution is used to build a shifted and scaled refining LP, which the QIPM then solves. Repeating this yields a high-precision solution while the QIPM never has to drive $\mu^k$ toward zero. This keeps the condition number of the Newton systems bounded and gives polynomial convergence to high-precision optimal solutions.
+
+
+\section{Literature Review}
+
+We review three works on quantum interior point methods for linear optimization. First is a dissertation that develops the general framework of QIPMs, then a paper that analyzes inexact infeasible QIPMs, and lastly a recent paper that proposes an almost-exact QIPM (AE-QIPM).
+
+\subsection{Quantum Computing and Optimization Methods}
+Mohammadisiahroudi's dissertation \cite{Mohammadisiahroudi2024Quantum} studies how QLSAs can accelerate QIPMs for linear, semidefinite, and second-order conic optimization. The central difficulty is that QLSAs perform poorly on the ill-conditioned Newton systems that arise near optimality, and the tomography required to extract a classical solution introduces substantial error. The dissertation addresses these issues by combining QIPMs with classical techniques. It first analyzes an inexact infeasible QIPM, then develops two inexact feasible QIPMs that reformulate the Newton system so that errors in the linear solve do not destroy feasibility. Iterative refinement is then used to improve the precision of both tomography and the QIPMs themselves, and is combined with preconditioning to control the condition number of the Newton systems. The proposed methods are analyzed theoretically, tested with Qiskit simulations, and applied to machine learning problems such as least squares and support vector machines.
+
+A recurring assumption in this work is access to quantum random access memory (QRAM). The dissertation states that no physical implementation of QRAM exists at the time of writing and also analyzes running time without it. The papers reviewed below make the same observation. Complexity results stated in QRAM queries should therefore be viewed as best-case bounds, and future algorithm development may need to avoid this assumption.
+
+\subsection{Efficient Use of Quantum Linear System Algorithms in Inexact Infeasible IPMs}
+Mohammadisiahroudi, Fakhimi, and Terlaky \cite{Mohammadisiahroudi2024Efficient} examine why earlier QIPMs cannot attain their claimed complexities. Those methods follow the framework of an exact feasible IPM, which requires every Newton step to be exact, yet a QLSA combined with tomography always returns an inexact solution. To resolve this, the authors build on classical inexact infeasible IPMs and develop the II-QIPM. The Newton system is solved inexactly by a QLSA and tomography, and the residual is controlled so that the iterates remain in a neighborhood of the central path even though they are not feasible. The authors prove polynomial iteration complexity for the II-QIPM. However, its total time complexity depends polynomially on the inverse of the target precision and on the condition number of the Newton system, which diverges as the method approaches optimality. Finding an exact solution therefore leads to exponential worst-case complexity.
+
+To mitigate this, the II-QIPM is used as a low-precision oracle inside an iterative refinement scheme (IR-II-QIPM). This gives an exponential speedup with respect to precision and replaces the diverging condition number with a constant determined by the input data, so the complexity becomes polynomial apart from the condition number of the original problem. The resulting bound is worse than the headline bounds of earlier QIPMs, but the authors argue that those bounds are not attainable because they ignore the inexactness of the QLSA. They also present a classical variant that replaces the QLSA with the conjugate gradient method, and they test the quantum method with a Qiskit simulator. The experiments show the approach works on small problems, although simulator error prevents the desired precision from being reached on many instances.
+
+\subsection{Optimal Scaling Quantum Interior Point Method for Linear Optimization}
+This most recent paper by Mohammadisiahroudi et al. \cite{Mohammadisiahroudi2025Almost} proposes the AE-QIPM. The authors begin by reviewing classical IPMs, whose per-iteration cost is prohibitive for large dense problems, and earlier QIPMs, in which the most expensive step is a matrix-vector multiplication performed on a classical computer. The AE-QIPM is based on the dual logarithmic barrier method. It constructs and solves the Newton system on a quantum computer and performs all matrix-vector products on quantum hardware, leaving only the solution update and vector addition to the classical computer. Iterative refinement is used inside the quantum linear solver to reach a precision of $2^{-tL}$ for a small constant $t$, so the Newton steps are almost exact. A second, outer layer of iterative refinement keeps the condition number of the Newton systems bounded.
+
+The resulting method requires $\tilde{\mathcal{O}}(n^{1.5}L\kappa_0)$ queries to QRAM and $\mathcal{O}(n^2L)$ classical arithmetic operations, where $\kappa_0$ depends on the condition number at the starting point. The $n^2$ dependence is optimal in the worst case because storing a dense matrix already costs that much, and it improves on earlier QIPMs by a factor of $\mathcal{O}(\sqrt{n})$ in classical arithmetic cost. The authors also observe that in most existing QIPMs, replacing the QLSA with a classical method such as conjugate gradient yields comparable complexity, so there is no definitive quantum speedup. In contrast, any classical counterpart of the AE-QIPM requires at least $\mathcal{O}(n^{2.5})$ operations, which gives a provable quantum advantage. The authors identify reliance on QRAM as the main limitation of the method and suggest circuit-based QRAM, QSVT without block-encoding, or the sparse-access input model as routes toward a QRAM-free version.
+
+\newpage
+\makebibliography
+
+\newpage
+\appendix
+
+\section{Abbreviations and Notation}\label{app:abbr}
+
+\begin{longtable}{@{}ll}
+\textbf{Linear Algebra} & \\
+CGM / CGNE & Conjugate gradient method / CG for normal equations \\
+LSP & Linear system problem \\
+PSD & Positive semidefinite \\
+RHS & Right-hand side (in a system of linear equations) \\[0.5em]
+\textbf{Quantum Computing} & \\
+HHL & Harrow–Hassidim–Lloyd (algorithm) \\
+NISQ & Noisy intermediate-scale quantum \\
+QLSA & Quantum linear system algorithm \\
+QLSP & Quantum linear system problem \\
+QRAM & Quantum random access memory \\
+QSVT & Quantum singular value transformation \\
+QTA & Quantum tomography algorithm \\[0.5em]
+\textbf{Optimization} & \\
+LO / LP & Linear optimization / Linear problem \\
+IPM & Interior point method \\
+QIPM & Quantum interior point method \\
+II-QIPM & Inexact infeasible quantum interior point method \\
+IF-QIPM & Inexact feasible quantum interior point method \\
+AE-QIPM & Almost-exact quantum interior point method \\
+IR & Iterative refinement \\
+FNS / AS / NES & Full Newton system / Augmented system / Normal equation system \\
+MNES / OSS & Modified normal equation system / Orthogonal subspaces system \\[0.5em]
+\textbf{Notation} & \\
+$\R, \C, \Z, \N$ & Sets of real, complex, integer, and natural numbers \\
+$\tilde{\mathcal{O}}_{a,b}(f(x))$ & $\mathcal{O}\lrc{f(x)\cdot\mathrm{polylog}(a,b,f(x))}$, suppressing polylogarithmic factors \\
+$A^T, A^\dagger$ & Matrix transpose and conjugate (Hermitian) transpose \\
+$\norm{\cdot}, \norm{\cdot}_1, \norm{\cdot}_\infty$ & $\ell_2$, $\ell_1$, and $\ell_\infty$ vector or operator norms \\
+$\norm{A}_F$ & Frobenius norm of matrix $A \in \R^{m\times n}$, $\sqrt{\sum_{i=1}^m\sum_{j=1}^n a_{ij}^2}$ \\
+$\kappa_A$ & Condition number of $A$, $\sigma_{\max}(A)/\sigma_{\min}(A)$ \\
+$\mathrm{diag}(x)$ & Diagonal matrix with entries of vector $x$ on the diagonal \\
+$\ket{x}, \bra{x}$ & Ket (state vector in complex Hilbert space) and bra (dual linear functional) \\
+$X, S$ & Diagonal matrices $X=\mathrm{diag}(x)$ and $S=\mathrm{diag}(s)$ \\
+$\zeta, \vepsilon$ & Target optimization optimality gap and linear solver precision \\
+\end{longtable}
+
+\end{document}

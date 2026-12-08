@@ -1,0 +1,59 @@
+%% ct-colors.sty -- colour palettes for ctdoc (usable in any class, incl. beamer)
+%%
+%% Defines three semantic colours that every other ct-* module uses:
+%%   ctaccent    rules, headings, problem sources, solution bars
+%%   ctdark      heading text, theorem names
+%%   ctsoft      light tint for box backgrounds
+%%   cthighlight secondary highlight
+%%
+%% Usage:  \usepackage[palette=lehigh]{ct-colors}
+%%         \ctusepalette{green}                    % switch later
+%%         \ctsetpalette[FED141]{2A52BE}{201D52}   % [highlight]{accent}{dark}, HTML
+\NeedsTeXFormat{LaTeX2e}[2022-11-01]
+\ProvidesPackage{ct-colors}[2026/12/04 v1.0 Colour palettes for ctdoc]
+
+\def\ctcol@palette{blue}
+\DeclareKeys[ct-colors]{palette .store = \ctcol@palette}
+\ProcessKeyOptions[ct-colors]
+
+\PassOptionsToPackage{dvipsnames}{xcolor}
+\RequirePackage{xcolor}
+
+%% Lehigh brand colours (same values as beamerthemeLehighslidesv2.sty)
+\definecolor{LUbrown}{RGB}{101,56,25}
+\definecolor{LUdkbrown}{RGB}{80,45,14}
+\definecolor{LUgold1}{RGB}{254,209,65}
+\definecolor{LUgold2}{RGB}{245,233,173}
+\definecolor{LUmoss}{RGB}{153,71,8}
+\definecolor{LUgreen}{RGB}{0,112,60}
+\definecolor{LUltblue}{RGB}{102,176,255}
+\definecolor{LUdkblue}{RGB}{18,53,76}
+\definecolor{LUred}{RGB}{200,16,46}
+
+%% In case xcolor was loaded earlier without dvipsnames (e.g. by beamer)
+\providecolor{Periwinkle}{cmyk}{0.57,0.55,0,0}
+
+\newcommand\ctsetpalette[3][]{%
+  \definecolor{ctaccent}{HTML}{#2}%
+  \definecolor{ctdark}{HTML}{#3}%
+  \colorlet{ctsoft}{ctaccent!6!white}%
+  \if\relax\detokenize{#1}\relax
+    \colorlet{cthighlight}{ctaccent!55!white}%
+  \else
+    \definecolor{cthighlight}{HTML}{#1}%
+  \fi}
+
+\@namedef{ctcol@pal@blue}{\ctsetpalette{2A52BE}{201D52}}          % your current look
+\@namedef{ctcol@pal@lehigh}{\ctsetpalette[FED141]{653819}{502D0E}}
+\@namedef{ctcol@pal@green}{\ctsetpalette{3F6E36}{293E25}}         % your commented-out pair
+\@namedef{ctcol@pal@mono}{\ctsetpalette{555555}{000000}}          % for print / submissions
+
+\newcommand\ctusepalette[1]{%
+  \@ifundefined{ctcol@pal@#1}%
+    {\PackageError{ct-colors}{Unknown palette `#1'}%
+      {Use blue, lehigh, green or mono, or define colours with \string\ctsetpalette.}}%
+    {\@nameuse{ctcol@pal@#1}}}
+
+\ctusepalette{\ctcol@palette}
+
+\endinput

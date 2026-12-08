@@ -1,0 +1,101 @@
+\ProvidesPackage{commands}
+\NeedsTeXFormat{LaTeX2e}
+
+\RequirePackage{amsmath,amssymb,graphicx,mdframed}
+
+% Symbols:
+\def\<{\langle}
+\def\>{\rangle}
+
+% Commands %
+%%%%%%%%%%%%
+
+% Derivatives %
+\NewDocumentCommand{\ddx}{m}{\frac{d}{d#1}}
+\NewDocumentCommand{\dydx}{m m}{\frac{d#1}{d#2}}
+\NewDocumentCommand{\pddx}{m}{\frac{\partial}{\partial #1}}
+\NewDocumentCommand{\pdydx}{m m}{\frac{\partial #1}{\partial #2}}
+
+% Integrals %
+\NewDocumentCommand{\defint}{m m m m}{\int_{#1} ^{#2} #3\, \mathrm d #4}
+\NewDocumentCommand{\indefint}{m m}{\int #1 \mathop{d #2}}
+
+% Integers mod n %
+\NewDocumentCommand{\Zmodn}{m}{\mathbb Z / #1 \mathbb Z}
+
+\newcommand{\Z}{\ensuremath{\mathbb{Z}}}
+\newcommand{\Q}{\ensuremath{\mathbb{Q}}}
+\newcommand{\N}{\ensuremath{\mathbb{N}}}
+\newcommand{\R}{\ensuremath{\mathbb{R}}}
+\newcommand{\C}{\ensuremath{\mathbb{C}}}
+\newcommand{\T}{\ensuremath{\mathcal{T}}}
+\newcommand{\F}{\ensuremath{\mathbb{F}}}
+
+\newcommand{\var}[1]{\mathbb{V}\left( #1 \right)}
+\newcommand{\expc}[1]{\mathbb{E}\left[ #1 \right]}
+\newcommand{\cov}[1]{\text{Cov}\left( #1 \right)}
+\renewcommand{\P}{\ensuremath{\mathbb{P}}}
+
+
+% Mathcal
+\newcommand{\A}{\ensuremath{\mathcal{A}}}
+\newcommand{\BB}{\ensuremath{\mathcal{B}}}
+\newcommand{\CC}{\ensuremath{\mathcal{C}}}
+\newcommand{\DD}{\ensuremath{\mathcal{D}}}
+\newcommand{\EE}{\ensuremath{\mathcal{E}}}
+
+\NewDocumentCommand{\IP}{m}{\< #1 \>}
+
+\DeclareMathOperator{\spn}{span}
+\DeclareMathOperator{\nul}{null}
+\DeclareMathOperator{\col}{col}
+\DeclareMathOperator{\row}{row}
+\DeclareMathOperator{\range}{range}
+\DeclareMathOperator{\tr}{tr}
+
+\NewDocumentCommand{\ds}{}{\displaystyle}
+
+\NewDocumentCommand{\Sec}{}{$\S$}
+
+\newcommand{\norm}[1]{\left \lVert #1 \right \rVert}
+
+\newcommand{\abs}[1]{\left \lvert #1 \right \rvert}
+
+\def\doindent{\hskip 2em\relax}
+
+\NewDocumentCommand{\soln}{}{\textbf{Solution: }}
+
+\newcommand{\solution}[1]{\begin{mdframed} #1 \end{mdframed}}
+
+\newcommand{\vepsilon}[0]{\varepsilon}
+
+\newcommand{\bijarrow}{%
+  \hookrightarrow\mathrel{\mspace{-15mu}}\rightarrow
+}
+
+\newcommand{\comp}[0]{\mathsf{c}}
+
+% InteriArt end proof
+\renewcommand{\qedsymbol}{\includegraphics[height=0.7em]{latex_flower.png}}
+% \renewcommand{\qedsymbol}{$\boxonbox$}
+
+% OR nonsense
+\DeclareMathOperator*{\maximize}{max}
+\DeclareMathOperator*{\minimize}{min}
+
+% Aut and Inn morphisms
+\newcommand{\Aut}{\mathrm{Aut}}
+\newcommand{\Inn}{\mathrm{Inn}}
+
+% code text
+\newcommand{\code}[1]{\text{\texttt{#1}}}
+
+% ceiling and floor
+\newcommand{\ceil}[1]{\left\lceil #1 \right\rceil}
+\newcommand{\floor}[1]{\left\lfloor n/p \right\rfloor}
+
+% Sets are pain and suffering - Poincare I think
+\newcommand{\lrc}[1]{\left( #1 \right)}
+\newcommand{\lrs}[1]{\left[ #1 \right]}
+\newcommand{\lrq}[1]{\left\{ #1 \right\}}
+\newcommand{\intoo}{\int_{-\infty}^\infty}

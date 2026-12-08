@@ -1,0 +1,114 @@
+%% ct-theorems.sty -- theorem environments for ctdoc (usable in any class)
+%%
+%% Options
+%%   numbering = unnumbered | shared | separate   (default shared)
+%%       unnumbered  "Theorem."           -- homework
+%%       shared      Theorem 2.1, Lemma 2.2  -- papers (one counter)
+%%       separate    Theorem 2.1, Lemma 2.1  -- optBook style (one counter each)
+%%   within    = auto | chapter | section | none   (auto: chapter if it exists)
+%%
+%% Every environment also has a starred, always-unnumbered form: theorem*, lemma*, ...
+%% Add your own with the same numbering:  \ctnewtheorem[ctplain]{hypothesis}{Hypothesis}
+%%
+%% Outside ctdoc, load in this order so \cref prints "Lemma 3" rather than
+%% "Theorem 3" for shared counters:
+%%     \usepackage{amsthm,hyperref,cleveref}  then  \usepackage{ct-theorems}
+\NeedsTeXFormat{LaTeX2e}[2022-11-01]
+\ProvidesPackage{ct-theorems}[2026/12/04 v1.0 Theorem environments for ctdoc]
+
+\def\ctthm@numbering{shared}
+\def\ctthm@within{auto}
+\DeclareKeys[ct-theorems]{
+  numbering .store = \ctthm@numbering,
+  within    .store = \ctthm@within,
+}
+\ProcessKeyOptions[ct-theorems]
+
+\RequirePackage{amsthm}
+\RequirePackage{xcolor}
+\RequirePackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\providecolor{ctaccent}{HTML}{2A52BE}
+\providecolor{ctdark}{HTML}{201D52}
+\providecolor{ctsoft}{HTML}{F1F4FB}
+
+\def\ctthm@ifstr#1#2{\edef\ctthm@a{#1}\edef\ctthm@b{#2}%
+  \ifx\ctthm@a\ctthm@b\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}
+
+\ctthm@ifstr{\ctthm@within}{auto}{%
+  \@ifundefined{chapter}{\def\ctthm@within{section}}{\def\ctthm@within{chapter}}}{}
+
+%% ---------------------------------------------------------------- styles
+\newtheoremstyle{ctplain}{\topsep}{\topsep}{\itshape}{}{\bfseries\color{ctdark}}{.}{.5em}{}
+\newtheoremstyle{ctdefinition}{\topsep}{\topsep}{\normalfont}{}{\bfseries\color{ctdark}}{.}{.5em}{}
+\newtheoremstyle{ctremark}{\topsep}{\topsep}{\normalfont}{}{\itshape\color{ctdark}}{.}{.5em}{}
+
+%% ---------------------------------------------------------------- constructor
+\def\ctthm@first{}
+\def\ctthm@withinthm#1#2#3{\newtheorem{#2}{#3}[#1]}
+\def\ctthm@sharedthm#1#2#3{\newtheorem{#2}[#1]{#3}}
+\def\ctthm@counted#1#2{% env, Name : new counter, reset per \ctthm@within
+  \ctthm@ifstr{\ctthm@within}{none}%
+    {\newtheorem{#1}{#2}}%
+    {\expandafter\ctthm@withinthm\expandafter{\ctthm@within}{#1}{#2}}}
+
+% \ctnewtheorem[style]{env}{Name}[Plural]
+\NewDocumentCommand\ctnewtheorem{O{ctplain} m m O{#3s}}{%
+  \theoremstyle{#1}%
+  \ctthm@ifstr{\ctthm@numbering}{unnumbered}{\newtheorem*{#2}{#3}}{%
+  \ctthm@ifstr{\ctthm@numbering}{separate}{\ctthm@counted{#2}{#3}}{%
+    \ifx\ctthm@first\@empty
+      \expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi
+      {\ctthm@counted{#2}{#3}\gdef\ctthm@first{#2}}%
+      {\expandafter\ctthm@sharedthm\expandafter{\ctthm@first}{#2}{#3}}}}%
+  \newtheorem*{#2*}{#3}%
+  \@ifpackageloaded{cleveref}{\crefname{#2}{#3}{#4}\Crefname{#2}{#3}{#4}}%
+    {\AtBeginDocument{\@ifpackageloaded{cleveref}%
+      {\crefname{#2}{#3}{#4}\Crefname{#2}{#3}{#4}}{}}}}
+
+%% ---------------------------------------------------------------- environments
+\ctnewtheorem{theorem}{Theorem}
+\ctnewtheorem{lemma}{Lemma}
+\ctnewtheorem{proposition}{Proposition}
+\ctnewtheorem{corollary}{Corollary}[Corollaries]
+\ctnewtheorem{conjecture}{Conjecture}
+\ctnewtheorem{claim}{Claim}
+\ctnewtheorem[ctdefinition]{definition}{Definition}
+\ctnewtheorem[ctdefinition]{example}{Example}
+\ctnewtheorem[ctdefinition]{assumption}{Assumption}
+\ctnewtheorem[ctremark]{remark}{Remark}
+
+\newenvironment{prop}{\proposition}{\endproposition}   % your old short name
+
+%% ---------------------------------------------------------------- proof
+%% optBook-style "Proof:" head; \qedhere still works.
+\newcommand\ctproofpunct{:}
+\renewenvironment{proof}[1][\proofname]{\par
+  \pushQED{\qed}%
+  \normalfont \topsep6\p@\@plus6\p@\relax
+  \trivlist
+  \item[\hskip\labelsep{\bfseries\color{ctdark}#1\ctproofpunct}]\ignorespaces
+}{%
+  \popQED\endtrivlist\@endpefalse}
+
+%% ---------------------------------------------------------------- named definitions
+%% optBook-style boxed glossary entry:
+%%   \begin{defn}{Convex Set} A set X is convex if ... \end{defn}
+%%   \begin{defn}[convex!set]{Convex Set} ...           % custom index key
+%% Adds an index entry automatically when \makeindex is active.
+\newtcolorbox{ctthm@defnbox}{
+  enhanced jigsaw, breakable, parbox=false,
+  colback=ctsoft, colframe=ctaccent,
+  boxrule=0pt, leftrule=2pt, arc=0pt, outer arc=0pt,
+  left=8pt, right=8pt, top=5pt, bottom=5pt,
+  before skip=\medskipamount, after skip=\medskipamount,
+}
+\NewDocumentEnvironment{defn}{o m}{%
+  \begin{ctthm@defnbox}%
+  \@ifundefined{ctnofloats}{}{\ctnofloats}%
+  \IfNoValueTF{#1}{\index{#2}}{\index{#1}}%
+  {\bfseries\color{ctdark}#2}\enspace\ignorespaces
+}{%
+  \end{ctthm@defnbox}}
+
+\endinput
